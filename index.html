@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sber - личный кабинет</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f2f2f7; color: #1a1a1a; user-select: none; overflow: hidden; }
+        .header-gradient { background: linear-gradient(180deg, #1d914e 0%, #21ad56 100%); }
+        .tap-effect:active { transform: scale(0.96); opacity: 0.8; transition: 0.1s; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .num-pad-btn { @apply flex items-center justify-center h-16 rounded-2xl font-bold text-2xl bg-white border border-gray-100 shadow-sm; }
+        .num-pad-btn:active { background-color: #f3f4f6; }
+        .slide-up-enter-active, .slide-up-leave-active { transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .slide-up-enter-from, .slide-up-leave-to { transform: translateY(100%); }
+
+        .nfc-ring {
+            position: absolute;
+            border: 2px solid #22c55e;
+            border-radius: 50%;
+            opacity: 0;
+        }
+        .anim-ring {
+            animation: ripple 1.5s infinite;
+        }
+        @keyframes ripple {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(2.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app" class="max-w-md mx-auto h-screen relative bg-[#f2f2f7] flex flex-col">
+    
+    <div class="header-gradient pt-12 pb-32 px-6 rounded-b-[40px] shrink-0 relative shadow-lg">
+        <div class="flex justify-between items-center mb-6">
+            <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center border border-white/20 shadow-inner">👤</div>
+            <div class="flex-1 mx-4">
+                <div @click="showSearch = true" class="bg-white/20 backdrop-blur-md rounded-2xl py-2 px-4 flex items-center gap-2 border border-white/10 tap-effect">
+                    <span class="text-white/60 text-sm">🔍</span>
+                    <span class="text-white/60 text-sm">Поиск</span>
+                </div>
+            </div>
+            <div class="flex gap-3 text-xl text-white/90">
+                <span class="tap-effect">🛒</span>
+                <span class="tap-effect">🔔</span>
+            </div>
+        </div>
+        <h1 class="text-white text-3xl font-black tracking-tighter italic">СБЕРБАНК</h1>
+        <p class="text-white/70 text-xs font-bold uppercase tracking-widest mt-1">Игорь • Premium</p>
+    </div>
+
+    <div class="flex-1 overflow-y-auto no-scrollbar -mt-16 px-4 pb-32 relative z-10">
+        <div class="bg-white p-6 rounded-[32px] shadow-xl mb-6">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-black italic text-gray-800">Кошелёк</h2>
+                <span @click="hideBalance = !hideBalance" class="text-gray-300 text-xl tap-effect">{{ hideBalance ? '👁️' : '🙈' }}</span>
+            </div>
+            <div class="flex items-center justify-between bg-gray-50/50 p-4 rounded-2xl border border-gray-100">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-8 bg-gradient-to-br from-gray-800 to-black rounded-lg flex items-end p-1 text-[7px] text-white font-bold italic shadow-md">VISA</div>
+                    <div>
+                        <p class="text-[14px] font-extrabold">Visa Classic</p>
+                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">•• 4284</p>
+                    </div>
+                </div>
+                <p class="font-black text-xl tracking-tighter">{{ hideBalance ? '••••••' : formatMoney(balance) }} ₽</p>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-[32px] p-6 shadow-sm border border-gray-100 mb-6">
+            <h2 class="text-lg font-black text-gray-800 mb-5">Переводы на Сбер</h2>
+            <div class="flex gap-5 overflow-x-auto no-scrollbar">
+                <div @click="inputStep = 'phone'" class="flex flex-col items-center gap-2 min-w-[70px] tap-effect">
+                    <div class="w-14 h-14 bg-green-600 rounded-2xl flex items-center justify-center text-white text-2xl shadow-lg shadow-green-200">→</div>
+                    <span class="text-[9px] font-black text-gray-400 text-center leading-tight uppercase">Новый<br>перевод</span>
+                </div>
+                <div v-for="u in contacts" @click="startTransfer(u)" class="flex flex-col items-center gap-2 min-w-[70px] tap-effect text-center">
+                    <img :src="u.img" class="w-14 h-14 rounded-full border-2 border-white shadow-md">
+                    <span class="text-[9px] font-black text-gray-500 uppercase leading-tight">{{ u.name }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <transition name="slide-up">
+        <div v-if="showSearch" class="fixed inset-0 bg-white z-[500] flex flex-col">
+            <div class="p-6 flex items-center gap-4">
+                <div class="flex-1 bg-gray-100 rounded-2xl px-4 py-3 flex items-center gap-3">
+                    <span class="text-gray-400">🔍</span>
+                    <input v-model="searchQuery" type="text" placeholder="Поиск" class="bg-transparent outline-none w-full text-sm font-medium" autofocus>
+                </div>
+                <button @click="showSearch = false; searchQuery = ''" class="text-green-600 font-bold text-sm">Отмена</button>
+            </div>
+            <div class="flex-1 flex flex-col items-center justify-center px-10 text-center">
+                <div v-if="searchQuery" class="animate__animated animate__fadeIn">
+                    <div class="text-6xl mb-4">🔦</div>
+                    <h3 class="text-lg font-black mb-2">Ничего не найдено</h3>
+                    <p class="text-gray-400 text-sm">По запросу «{{ searchQuery }}» результатов нет.</p>
+                </div>
+                <div v-else class="text-gray-300">
+                    <p class="text-sm font-bold uppercase tracking-widest">Введите запрос</p>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <div class="fixed bottom-0 w-full max-w-md bg-white/95 backdrop-blur-xl border-t border-gray-100 px-8 py-5 flex justify-between items-center z-50">
+        <div @click="currentPage = 'main'" class="flex flex-col items-center gap-1 tap-effect flex-1" :class="currentPage === 'main' ? 'text-green-600' : 'text-gray-300'">
+            <span class="text-2xl">🏠</span>
+            <span class="text-[9px] font-black uppercase">Главная</span>
+        </div>
+        <div @click="showPayOptions = true" class="flex-1 flex justify-center">
+            <div class="bg-green-600 text-white px-8 py-3 rounded-2xl font-black text-[11px] shadow-xl tap-effect uppercase">ОПЛАТИТЬ</div>
+        </div>
+        <div @click="currentPage = 'history'" class="flex flex-col items-center gap-1 tap-effect flex-1" :class="currentPage === 'history' ? 'text-green-600' : 'text-gray-300'">
+            <span class="text-2xl">🕒</span>
+            <span class="text-[9px] font-black uppercase">История</span>
+        </div>
+    </div>
+
+    <transition name="slide-up">
+        <div v-if="currentPage === 'history'" class="fixed inset-0 bg-[#f2f2f7] z-[60] flex flex-col">
+            <div class="p-6 bg-white flex justify-between items-center border-b border-gray-100 pt-12">
+                <h2 class="text-2xl font-black italic text-green-700">История</h2>
+                <button @click="currentPage = 'main'" class="text-green-600 font-bold text-xs uppercase bg-green-50 px-4 py-2 rounded-xl">Закрыть</button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 space-y-3 pb-32">
+                <div v-for="tx in history" :key="tx.id" class="flex justify-between items-center bg-white p-5 rounded-[24px] shadow-sm">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center text-xl">{{ tx.icon }}</div>
+                        <div>
+                            <p class="font-black text-sm uppercase tracking-tighter">{{ tx.title }}</p>
+                            <p class="text-[9px] text-gray-400 font-bold uppercase">{{ tx.date }}</p>
+                        </div>
+                    </div>
+                    <p class="font-black text-sm">{{ tx.amount.toLocaleString() }} ₽</p>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <transition name="slide-up">
+        <div v-if="nfcStep" class="fixed inset-0 bg-white z-[300] flex flex-col items-center justify-center">
+            <div class="absolute top-10 right-10"><button @click="nfcStep = false" class="text-gray-300 text-3xl">✕</button></div>
+            <p class="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-2">Сбербанк NFC</p>
+            <h2 class="text-xl font-bold mb-20">Приложите телефон</h2>
+            <div class="relative flex items-center justify-center w-64 h-64 mb-20">
+                <div v-if="nfcAnimating" class="nfc-ring anim-ring w-32 h-32"></div>
+                <div @click="processNfc" class="w-32 h-32 bg-green-50 rounded-full flex items-center justify-center relative z-10 tap-effect border-2 border-green-500/20">
+                    <span class="text-5xl">📱</span>
+                </div>
+            </div>
+            <p class="text-center text-gray-400 text-sm px-10">Оплата: {{ currentTarget }}</p>
+        </div>
+    </transition>
+
+    <transition name="slide-up">
+        <div v-if="inputStep !== 'off'" class="fixed inset-0 bg-white z-[150] flex flex-col">
+            <div class="p-6 flex justify-between items-center">
+                <button @click="resetInput" class="text-gray-300 text-3xl">✕</button>
+                <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Сбербанк Онлайн</p>
+                <div class="w-6"></div>
+            </div>
+            <div class="flex-1 flex flex-col items-center justify-center px-10">
+                <div v-if="inputStep === 'phone'" class="w-full text-center">
+                    <p class="text-gray-400 font-bold mb-4 uppercase text-[10px]">Номер телефона</p>
+                    <div class="bg-gray-50 p-6 rounded-3xl text-3xl font-black mb-10 text-green-700 border-2 border-green-500/10">{{ formatPhone(currentPhone) }}</div>
+                </div>
+                <div v-if="inputStep === 'amount'" class="w-full text-center">
+                    <p class="text-gray-400 font-bold mb-1 uppercase text-[10px]">Кому: {{ currentTarget }}</p>
+                    <div class="text-5xl font-black mb-10">{{ currentAmount || 0 }} <span class="text-green-600 font-light">₽</span></div>
+                </div>
+                <div class="grid grid-cols-3 gap-2 w-full max-w-[300px]">
+                    <button v-for="n in [1,2,3,4,5,6,7,8,9]" @click="typeDigit(n)" class="num-pad-btn">{{ n }}</button>
+                    <div class="num-pad-btn text-[10px] text-gray-200 font-black">SBER</div>
+                    <button @click="typeDigit(0)" class="num-pad-btn">0</button>
+                    <button @click="deleteDigit" class="num-pad-btn text-red-500">←</button>
+                </div>
+            </div>
+            <div class="p-8">
+                <button @click="nextStep" :disabled="!isNextReady" class="w-full bg-green-600 text-white py-5 rounded-[24px] font-black text-lg shadow-xl disabled:opacity-20 tap-effect uppercase">
+                    {{ inputStep === 'phone' ? 'ПРОДОЛЖИТЬ' : (isNfcMode ? 'К ОПЛАТЕ' : 'ПЕРЕВЕСТИ') }}
+                </button>
+            </div>
+        </div>
+    </transition>
+
+    <transition name="slide-up">
+        <div v-if="showCheck" class="fixed inset-0 bg-white z-[400] flex flex-col items-center justify-center">
+            <div class="flex-1 flex flex-col items-center justify-center px-10 w-full">
+                <div class="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center text-white text-4xl mb-6 shadow-xl animate__animated animate__zoomIn">✓</div>
+                <h2 class="text-xl font-bold mb-2">Успешно</h2>
+                <h1 class="text-4xl font-black mb-10">- {{ formatMoney(currentAmount) }} ₽</h1>
+                <div class="w-full bg-gray-50 p-6 rounded-[32px] border border-gray-100">
+                    <p class="text-[9px] text-gray-400 font-black uppercase tracking-widest mb-1">ПОЛУЧАТЕЛЬ</p>
+                    <p class="font-black text-gray-800">{{ currentTarget }}</p>
+                    <p v-if="currentPhone" class="text-green-600 text-sm font-bold mt-1">{{ formatPhone(currentPhone) }}</p>
+                </div>
+            </div>
+            <div class="w-full p-8 pb-12">
+                <button @click="closeCheck" class="w-full bg-green-600 text-white py-5 rounded-2xl font-black text-xs uppercase tracking-widest tap-effect">НА ГЛАВНУЮ</button>
+            </div>
+        </div>
+    </transition>
+
+    <transition name="slide-up">
+        <div v-if="showPayOptions" class="fixed inset-0 z-[100] bg-black/40 flex flex-col justify-end">
+            <div @click="showPayOptions = false" class="flex-1"></div>
+            <div class="bg-white rounded-t-[40px] p-8 pb-12">
+                <div class="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-8"></div>
+                <div class="grid grid-cols-2 gap-4">
+                    <button @click="startNFC" class="flex flex-col items-center gap-4 p-8 bg-gray-50 rounded-[32px] tap-effect">
+                        <span class="text-4xl">📱</span>
+                        <span class="font-black text-[9px] uppercase text-gray-500">СБЕР NFC</span>
+                    </button>
+                    <button @click="inputStep = 'phone'; showPayOptions = false;" class="flex flex-col items-center gap-4 p-8 bg-gray-50 rounded-[32px] tap-effect">
+                        <span class="text-4xl">💸</span>
+                        <span class="font-black text-[9px] uppercase text-gray-500">ПЕРЕВОД</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+</div>
+
+<script>
+    const { createApp, ref, computed } = Vue;
+    createApp({
+        setup() {
+            const balance = ref(999999999);
+            const currentPage = ref('main');
+            const showPayOptions = ref(false);
+            const inputStep = ref('off'); 
+            const showCheck = ref(false);
+            const hideBalance = ref(false);
+            const isNfcMode = ref(false);
+            const nfcStep = ref(false);
+            const nfcAnimating = ref(false);
+            const showSearch = ref(false);
+            const searchQuery = ref('');
+
+            const currentPhone = ref('');
+            const currentAmount = ref('');
+            const currentTarget = ref('');
+
+            const contacts = [
+                { name: 'Мама', phone: '9001112233', img: 'https://i.pravatar.cc/150?u=1' },
+                { name: 'Денис М.', phone: '9995554433', img: 'https://i.pravatar.cc/150?u=2' },
+                { name: 'Иван Д.', phone: '9051234567', img: 'https://i.pravatar.cc/150?u=3' }
+            ];
+
+            const history = ref([
+                { id: 1, title: 'Супермаркет', amount: -2400, icon: '🛒', date: 'СЕГОДНЯ, 14:15' }
+            ]);
+
+            const formatMoney = (v) => Number(v).toLocaleString('ru-RU');
+            const formatPhone = (v) => {
+                if (!v) return '+7 (___) ___ - __ - __';
+                let res = '+7 (';
+                for (let i = 0; i < 10; i++) {
+                    if (i === 3) res += ') ';
+                    if (i === 6) res += ' - ';
+                    if (i === 8) res += ' - ';
+                    res += v[i] || '_';
+                }
+                return res;
+            };
+
+            const isNextReady = computed(() => {
+                if (inputStep.value === 'phone') return currentPhone.value.length === 10;
+                if (inputStep.value === 'amount') return currentAmount.value.length > 0;
+                return false;
+            });
+
+            const typeDigit = (n) => {
+                if (inputStep.value === 'phone' && currentPhone.value.length < 10) currentPhone.value += n;
+                if (inputStep.value === 'amount' && currentAmount.value.length < 9) currentAmount.value += n;
+            };
+
+            const deleteDigit = () => {
+                if (inputStep.value === 'phone') currentPhone.value = currentPhone.value.slice(0, -1);
+                if (inputStep.value === 'amount') currentAmount.value = currentAmount.value.slice(0, -1);
+            };
+
+            const startTransfer = (user) => {
+                currentTarget.value = user.name;
+                currentPhone.value = user.phone;
+                isNfcMode.value = false;
+                inputStep.value = 'amount';
+            };
+
+            const startNFC = () => {
+                showPayOptions.value = false;
+                currentTarget.value = "Магазин (NFC)";
+                currentPhone.value = "";
+                isNfcMode.value = true;
+                inputStep.value = 'amount';
+            };
+
+            const nextStep = () => {
+                if (inputStep.value === 'phone') {
+                    currentTarget.value = "Перевод на Сбер";
+                    inputStep.value = 'amount';
+                } else {
+                    if (isNfcMode.value) {
+                        inputStep.value = 'off';
+                        nfcStep.value = true;
+                    } else {
+                        finalizePayment();
+                    }
+                }
+            };
+
+            const processNfc = () => {
+                if (nfcAnimating.value) return;
+                nfcAnimating.value = true;
+                setTimeout(() => {
+                    nfcAnimating.value = false;
+                    nfcStep.value = false;
+                    finalizePayment();
+                }, 1500);
+            };
+
+            const finalizePayment = () => {
+                balance.value -= parseInt(currentAmount.value);
+                history.value.unshift({
+                    id: Date.now(),
+                    title: currentTarget.value,
+                    amount: -parseInt(currentAmount.value),
+                    icon: currentPhone.value ? '💸' : '📱',
+                    date: 'ТОЛЬКО ЧТО'
+                });
+                inputStep.value = 'off';
+                showCheck.value = true;
+            };
+
+            const resetInput = () => {
+                inputStep.value = 'off';
+                currentPhone.value = '';
+                currentAmount.value = '';
+                isNfcMode.value = false;
+            };
+
+            const closeCheck = () => {
+                showCheck.value = false;
+                resetInput();
+                currentPage.value = 'main';
+            };
+
+            return {
+                balance, currentPage, showPayOptions, inputStep, showCheck, hideBalance,
+                currentPhone, currentAmount, currentTarget, contacts, history,
+                isNfcMode, nfcStep, nfcAnimating, showSearch, searchQuery,
+                formatMoney, formatPhone, typeDigit, deleteDigit, nextStep, startTransfer, startNFC, resetInput, closeCheck, isNextReady, processNfc
+            }
+        }
+    }).mount('#app')
+</script>
+</body>
+</html>
